@@ -29,8 +29,8 @@ export default function Navbar() {
           {/* Desktop Links */}
           <div className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-500">
             <Link href="/" className="hover:text-teal-600 transition-colors">Search</Link>
-            <Link href="#" className="hover:text-teal-600 transition-colors">Routine</Link>
-            <Link href="#" className="hover:text-teal-600 transition-colors">Analysis</Link>
+            <Link href="/routine" className="hover:text-teal-600 transition-colors">Routine</Link>
+            <Link href="/analysis" className="hover:text-teal-600 transition-colors">Analysis</Link>
           </div>
 
           <button
