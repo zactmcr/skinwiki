@@ -4,10 +4,12 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
+const API_BASE = 'http://localhost:3001/api';
+
 export interface MessageAction {
   label: string;
-  action: string; // 'navigate' | 'reply'
-  value: string; // url or reply text
+  action: string; // 'navigate' | 'reply' | 'refresh'
+  value: string; // url, reply text, or unused for refresh
 }
 
 export interface Message {
@@ -24,29 +26,46 @@ interface ChatContextType {
   messages: Message[];
   sendMessage: (text: string) => void;
   handleAction: (action: MessageAction) => void;
+  resetChat: () => void;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
+const WELCOME_MESSAGE: Message = {
+  id: 'welcome',
+  text: "Hi there! I'm your SkinWiki assistant. How can I help you today?",
+  sender: 'bot',
+  timestamp: Date.now(),
+  actions: [
+    { label: 'Routine', action: 'reply', value: 'Go to my routine' },
+    { label: 'Analysis', action: 'reply', value: 'I want a skin analysis' },
+    { label: 'Profile', action: 'reply', value: 'Show my profile' },
+  ],
+};
+
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      text: "Hi there! I'm your SkinWiki assistant. How can I help you today?",
-      sender: 'bot',
-      timestamp: Date.now(),
-      actions: [
-        { label: 'Build Routine', action: 'reply', value: 'I need a routine for eczema.' },
-        { label: 'See Products', action: 'navigate', value: '/products' }, // Placeholder route
-      ],
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const router = useRouter();
 
   const toggleChat = () => setIsOpen((prev) => !prev);
 
-  const sendMessage = (text: string) => {
+  const resetChat = () => {
+    setMessages([WELCOME_MESSAGE]);
+  };
+
+  const addBotMessage = (text: string, actions?: MessageAction[]) => {
+    const botMsg: Message = {
+      id: Date.now().toString(),
+      text,
+      sender: 'bot',
+      timestamp: Date.now(),
+      actions,
+    };
+    setMessages((prev) => [...prev, botMsg]);
+  };
+
+  const sendMessage = async (text: string) => {
     const userMsg: Message = {
       id: Date.now().toString(),
       text,
@@ -54,58 +73,71 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       timestamp: Date.now(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
-
-    // Mock response logic
-    setTimeout(() => {
-      let botResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        text: "I'm not sure about that yet, but I'm learning!",
-        sender: 'bot',
-        timestamp: Date.now(),
-      };
-
-      if (text.toLowerCase().includes('eczema')) {
-        botResponse = {
-          id: (Date.now() + 1).toString(),
-          text: "Certainly! Here are some top ingredient recommendations and products for eczema:\n\n[Link to Oats](/ingredients/oats)\n\n[Link to Ceramides](/ingredients/ceramides)\n\nWould you like to build a full routine or see product options?",
-          sender: 'bot',
-          timestamp: Date.now(),
-          actions: [
-            { label: 'Build Routine', action: 'reply', value: 'Build a routine' },
-            { label: 'See Products', action: 'navigate', value: '/products?condition=eczema' },
-            { label: 'Learn More', action: 'navigate', value: '/conditions/eczema' },
-          ],
-        };
-      } else if (text.toLowerCase().includes('acne')) {
-         botResponse = {
-          id: (Date.now() + 1).toString(),
-          text: "For acne, ingredients like Salicylic Acid and Benzoyl Peroxide are often recommended. \n\n[Link to Salicylic Acid](/ingredients/salicylic-acid)\n\nDo you have dry or oily skin?",
-          sender: 'bot',
-          timestamp: Date.now(),
-          actions: [
-            { label: 'Dry Skin', action: 'reply', value: 'I have dry skin' },
-            { label: 'Oily Skin', action: 'reply', value: 'I have oily skin' },
-          ],
-        };
+    setMessages((prev) => {
+      const updatedMessages = [...prev, userMsg];
+      
+      // Format history for Gemini: must start with 'user', must not include the current message
+      let formattedHistory = [];
+      const firstUserIndex = prev.findIndex(m => m.sender === 'user');
+      
+      if (firstUserIndex !== -1) {
+        // Keep only messages from the first user message onwards
+        formattedHistory = prev.slice(firstUserIndex).map(m => ({
+          role: m.sender === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }]
+        }));
       }
+      
+      // Fire off request using the properly formatted history
+      fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          text,
+          history: formattedHistory
+        }),
+      })
+      .then(res => res.json())
+      .then(data => {
+        addBotMessage(data.text, data.actions);
 
-      setMessages((prev) => [...prev, botResponse]);
-    }, 1000);
+        // Auto-execute actions if the AI suggested them
+        if (data.actions) {
+            const navAction = data.actions.find((a: any) => a.action === 'navigate');
+            if (navAction) {
+                setTimeout(() => router.push(navAction.value), 1500);
+            }
+
+            const refreshAction = data.actions.find((a: any) => a.action === 'refresh');
+            if (refreshAction) {
+                // Dispatch a custom event so the current page can re-fetch data without a hard reload
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('routineUpdated'));
+                }, 500);
+            }
+        }
+      })
+      .catch(err => {
+        console.error('Chat API Error:', err);
+        addBotMessage("I'm having a hard time connecting right now. Please check if the API is running.");
+      });
+
+      return updatedMessages;
+    });
   };
 
   const handleAction = (action: MessageAction) => {
     if (action.action === 'navigate') {
       router.push(action.value);
-      // Optional: Close chat on navigation or keep it open? 
-      // Keeping it open seems better for "assistant" feel, but maybe minimize on mobile.
     } else if (action.action === 'reply') {
       sendMessage(action.value);
+    } else if (action.action === 'refresh') {
+      window.dispatchEvent(new CustomEvent('routineUpdated'));
     }
   };
 
   return (
-    <ChatContext.Provider value={{ isOpen, toggleChat, messages, sendMessage, handleAction }}>
+    <ChatContext.Provider value={{ isOpen, toggleChat, messages, sendMessage, handleAction, resetChat }}>
       {children}
     </ChatContext.Provider>
   );

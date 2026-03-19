@@ -9,10 +9,10 @@ import { useChat } from '@/context/ChatContext';
 
 export default function Navbar() {
   const { user } = useAuth();
-  const { toggleChat } = useChat();
+  const { toggleChat, isOpen } = useChat();
 
   return (
-    <nav className="fixed top-0 w-full bg-white/80 backdrop-blur-md z-50 border-b border-stone-100 transition-all duration-300">
+    <nav className={`fixed top-0 left-0 ${isOpen ? 'lg:right-[400px] right-0' : 'right-0'} bg-white/80 backdrop-blur-md z-40 border-b border-stone-100 transition-all duration-300`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 group">

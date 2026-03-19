@@ -14,25 +14,30 @@ export default function Home() {
   }>({ conditions: [], ingredients: [], products: [] });
   
   const [isSearching, setIsSearching] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (!query) {
       setResults({ conditions: [], ingredients: [], products: [] });
       setIsSearching(false);
+      setIsLoading(false);
       return;
     }
 
     setIsSearching(true);
+    setIsLoading(true);
     const lowerQuery = query.toLowerCase();
 
     fetch(`http://localhost:3001/api/search?q=${encodeURIComponent(lowerQuery)}`)
       .then(res => res.json())
       .then(data => {
         setResults(data);
+        setIsLoading(false);
       })
       .catch(err => {
         console.error('Error fetching search results:', err);
         setResults({ conditions: [], ingredients: [], products: [] });
+        setIsLoading(false);
       });
 
   }, [query]);
@@ -64,14 +69,20 @@ export default function Home() {
               placeholder="Try 'Acne' or 'Niacinamide'..." 
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full py-4 pl-12 pr-6 rounded-2xl bg-stone-50 border border-stone-200 text-stone-800 text-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all shadow-sm hover:shadow-md"
+              className="w-full py-4 pl-12 pr-12 rounded-2xl bg-stone-50 border border-stone-200 text-stone-800 text-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all shadow-sm hover:shadow-md"
             />
+            {/* Inline Loading Spinner */}
+            <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
+              {isLoading && (
+                <Sparkles className="animate-spin text-teal-500" size={20} />
+              )}
+            </div>
           </div>
         </div>
 
         {/* Search Results Grid */}
-        <div className="max-w-4xl mx-auto">
-          {isSearching && !hasResults && query && (
+        <div className={`max-w-4xl mx-auto transition-opacity duration-300 ${isLoading ? 'opacity-50' : 'opacity-100'}`}>
+          {isSearching && !isLoading && !hasResults && query && (
              <div className="text-center py-12 opacity-50">
                No results found for "{query}"
              </div>
@@ -126,18 +137,21 @@ export default function Home() {
               <h3 className="text-sm font-bold text-stone-400 uppercase tracking-wider mb-4 ml-1">Products</h3>
               <div className="grid grid-cols-1 gap-3">
                 {results.products.map(p => (
-                  <div key={p.id} className="flex items-center justify-between p-4 bg-white border border-stone-100 rounded-xl hover:border-stone-300 transition-colors">
+                  <Link key={p.id} href={`/product/${p.id}`} className="flex items-center justify-between p-4 bg-white border border-stone-100 rounded-xl hover:border-teal-200 hover:shadow-sm transition-all group">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-stone-200 rounded-lg overflow-hidden">
-                        <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                      <div className="w-12 h-12 bg-stone-100 rounded-lg overflow-hidden border border-stone-100">
+                        <img src={p.image} alt={p.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                       </div>
                       <div>
-                         <p className="text-xs font-bold text-stone-500 uppercase">{p.brand}</p>
-                         <p className="font-medium text-stone-900">{p.name}</p>
+                         <p className="text-xs font-bold text-stone-400 uppercase tracking-wider">{p.brand}</p>
+                         <p className="font-semibold text-stone-800 group-hover:text-teal-700 transition-colors">{p.name}</p>
                       </div>
                     </div>
-                    <span className="text-sm font-medium text-stone-600">${p.price.toFixed(2)}</span>
-                  </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-bold text-stone-500">{p.price > 0 ? `$${p.price.toFixed(2)}` : 'N/A'}</span>
+                      <ArrowRight size={18} className="text-stone-300 group-hover:text-teal-500 transition-colors" />
+                    </div>
+                  </Link>
                 ))}
               </div>
             </div>

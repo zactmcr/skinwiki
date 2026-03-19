@@ -2,8 +2,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Minus, Send, Droplets, Maximize2 } from 'lucide-react';
-import { useChat, Message, MessageAction } from '@/context/ChatContext';
+import { X, Send, Droplets, Maximize2 } from 'lucide-react';
+import { useChat } from '@/context/ChatContext';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -41,39 +41,37 @@ export default function ChatWidget() {
         }
     };
 
-    if (!isOpen) return null;
-
     return (
-        <div className="fixed bottom-6 right-6 w-[380px] h-[600px] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden z-50 border border-stone-200 animate-in slide-in-from-bottom-4 fade-in duration-300">
+        <div 
+            className={`fixed right-0 top-0 bottom-0 w-full lg:w-[400px] bg-white shadow-[-20px_0_40px_-15px_rgba(0,0,0,0.05)] flex flex-col z-[60] border-l border-stone-200 transition-transform duration-300 ease-in-out ${
+                isOpen ? 'translate-x-0' : 'translate-x-full'
+            }`}
+        >
             {/* Header */}
-            <div className="bg-teal-600 p-4 flex items-center justify-between text-white shrink-0">
-                <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-white/20 rounded-lg">
-                        <Droplets size={18} strokeWidth={2.5} className="text-white" />
+            <div className="bg-white border-b border-stone-100 p-4 flex items-center justify-between shrink-0 h-16">
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-teal-50 rounded-xl">
+                        <Droplets size={20} strokeWidth={2.5} className="text-teal-600" />
                     </div>
-                    <span className="font-bold text-lg">SkinWiki Assistant</span>
+                    <div>
+                        <span className="font-bold text-stone-900 block leading-tight">SkinWiki AI</span>
+                        <span className="text-xs text-stone-500 font-medium">Always here to help</span>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                     <button
                         onClick={() => {
                             toggleChat();
                             router.push('/chat');
                         }}
-                        className="p-1 hover:bg-white/20 rounded-full transition-colors"
-                        aria-label="Expand chat"
+                        className="p-2 text-stone-400 hover:text-teal-600 hover:bg-teal-50 rounded-xl transition-colors hidden md:block"
+                        aria-label="Full screen chat"
                     >
                         <Maximize2 size={18} />
                     </button>
                     <button
                         onClick={toggleChat}
-                        className="p-1 hover:bg-white/20 rounded-full transition-colors"
-                        aria-label="Minimize chat"
-                    >
-                        <Minus size={18} />
-                    </button>
-                    <button
-                        onClick={toggleChat}
-                        className="p-1 hover:bg-white/20 rounded-full transition-colors"
+                        className="p-2 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-xl transition-colors"
                         aria-label="Close chat"
                     >
                         <X size={18} />
@@ -82,7 +80,7 @@ export default function ChatWidget() {
             </div>
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-stone-50">
+            <div className="flex-1 overflow-y-auto p-4 space-y-6 bg-stone-50/50">
                 {messages.map((msg) => (
                     <div
                         key={msg.id}
@@ -102,7 +100,7 @@ export default function ChatWidget() {
                                     }`}
                             >
                                 {/* Basic parsing for links in format [Link Text](url) */}
-                                {msg.text.split(/(\[.*?\]\(.*?\))/g).map((part, i) => {
+                                {(msg.text || '').split(/(\[.*?\]\(.*?\))/g).map((part, i) => {
                                     const match = part.match(/\[(.*?)\]\((.*?)\)/);
                                     if (match) {
                                         return (

@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { ChatProvider } from "@/context/ChatContext";
 import Navbar from "@/components/Navbar";
 import ChatWidget from "@/components/ChatWidget";
+import MainLayoutWrapper from "@/components/MainLayoutWrapper";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -24,8 +25,10 @@ export default function RootLayout({
       <body className={inter.className}>
         <AuthProvider>
           <ChatProvider>
-            <Navbar />
-            {children}
+            <MainLayoutWrapper>
+              <Navbar />
+              {children}
+            </MainLayoutWrapper>
             <ChatWidget />
           </ChatProvider>
         </AuthProvider>

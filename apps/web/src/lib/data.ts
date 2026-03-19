@@ -22,4 +22,15 @@ export interface Product {
   price: number;
   image: string;
   ingredientIds: string[];
+  description?: string;
+  category?: string;
+}
+
+export interface RoutineStep {
+  id: string;
+  name: string;
+  brand: string;
+  time: string;
+  completed: boolean;
+  type: 'morning' | 'night';
 }

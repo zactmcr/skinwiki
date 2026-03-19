@@ -2,13 +2,13 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Droplets, ArrowLeft } from 'lucide-react';
+import { Send, Droplets, ArrowLeft, RotateCcw } from 'lucide-react';
 import { useChat } from '@/context/ChatContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 export default function ChatPage() {
-    const { messages, sendMessage, handleAction } = useChat();
+    const { messages, sendMessage, handleAction, resetChat } = useChat();
     const [inputValue, setInputValue] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
@@ -55,6 +55,14 @@ export default function ChatPage() {
                             <p className="text-teal-100 text-sm">Always here to help with your skincare journey</p>
                         </div>
                     </div>
+                    <button
+                        onClick={() => resetChat()}
+                        className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl transition-all border border-white/20 font-medium text-sm"
+                        title="Start New Chat"
+                    >
+                        <RotateCcw size={18} />
+                        <span className="hidden sm:inline">New Chat</span>
+                    </button>
                 </div>
 
                 {/* Messages Area */}
@@ -77,7 +85,7 @@ export default function ChatPage() {
                                             : 'bg-white text-stone-800 rounded-tl-none border border-stone-100'
                                         }`}
                                 >
-                                    {msg.text.split(/(\[.*?\]\(.*?\))/g).map((part, i) => {
+                                    {(msg.text || '').split(/(\[.*?\]\(.*?\))/g).map((part, i) => {
                                         const match = part.match(/\[(.*?)\]\((.*?)\)/);
                                         if (match) {
                                             return (

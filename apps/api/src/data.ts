@@ -24,7 +24,37 @@ export interface Product {
   ingredientIds: string[];
 }
 
+export interface RoutineStep {
+  id: string;
+  name: string;
+  brand: string;
+  time: string;
+  completed: boolean;
+  type: 'morning' | 'night';
+}
+
+export interface DailyLog {
+  id: string;
+  date: string;
+  note: string;
+}
+
 // --- DATA ---
+
+export const dailyLogs: DailyLog[] = [
+  { id: '1', date: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0], note: 'Skin feels a bit dry after using the new cleanser.' },
+  { id: '2', date: new Date(Date.now() - 86400000).toISOString().split('T')[0], note: 'Moisturizer is helping, redness is going down.' },
+];
+
+export const routines: RoutineStep[] = [
+  { id: '1', name: 'Gentle Cleanser', brand: 'CeraVe', time: '8:00 AM', completed: true, type: 'morning' },
+  { id: '2', name: 'Vitamin C Serum', brand: 'SkinCeuticals', time: '8:05 AM', completed: true, type: 'morning' },
+  { id: '3', name: 'Moisturizer', brand: 'La Roche-Posay', time: '8:10 AM', completed: false, type: 'morning' },
+  { id: '4', name: 'SPF 50+', brand: 'EltaMD', time: '8:15 AM', completed: false, type: 'morning' },
+  { id: '5', name: 'Oil Cleanser', brand: 'Anua', time: '9:00 PM', completed: false, type: 'night' },
+  { id: '6', name: 'Retinol 0.5%', brand: 'Obagi', time: '9:10 PM', completed: false, type: 'night' },
+  { id: '7', name: 'Night Cream', brand: 'Kiehl\'s', time: '9:20 PM', completed: false, type: 'night' },
+];
 
 export const conditions = [
   {
