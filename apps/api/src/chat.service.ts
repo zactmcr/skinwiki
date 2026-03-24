@@ -136,7 +136,6 @@ export class ChatService {
             };
             const path = pageMap[call.args.page] || '/';
             actions.push({ label: `Go to ${call.args.page}`, action: 'navigate', value: path });
-            if (!replyText) replyText = `Sure thing! Taking you to your ${call.args.page} page...`;
           } 
           
           if (call.name === "update_routine_time") {
@@ -149,7 +148,6 @@ export class ChatService {
 
             if (target) {
                 this.appService.updateRoutineStep(target.id, { time: new_time as string, type: (new_time as string).toUpperCase().includes('PM') ? 'night' : 'morning' });
-                if (!replyText) replyText = `Done! I've moved your ${target.name} to ${new_time}.`;
                 actions.push({ label: 'Refresh Page', action: 'refresh', value: '' });
             } else {
                 if (!replyText) replyText = `I couldn't find "${product_name}" in your routine.`;
@@ -164,7 +162,6 @@ export class ChatService {
               time: time as string,
               type: (time as string).toUpperCase().includes('PM') ? 'night' : 'morning'
             });
-            if (!replyText) replyText = `Awesome! I've added ${brand} ${product_name} to your routine at ${time}.`;
             actions.push({ label: 'View Routine', action: 'navigate', value: '/routine' });
             actions.push({ label: 'Refresh Page', action: 'refresh', value: '' });
           }
@@ -172,7 +169,6 @@ export class ChatService {
           if (call.name === "search_products") {
             const { query } = call.args;
             const results = await this.appService.search(query as string);
-            if (!replyText) replyText = `I found some products for "${query}". Check them out on the search results page!`;
             actions.push({ label: 'View Results', action: 'navigate', value: `/?q=${encodeURIComponent(query as string)}` });
           }
         }
