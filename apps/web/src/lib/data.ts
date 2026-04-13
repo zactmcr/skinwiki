@@ -26,6 +26,13 @@ export interface Product {
   category?: string;
 }
 
+export interface DailyLog {
+  id: string;
+  date: string;
+  note: string;
+  history?: { note: string; timestamp: number }[];
+}
+
 export interface RoutineStep {
   id: string;
   name: string;
@@ -33,4 +40,7 @@ export interface RoutineStep {
   time: string;
   completed: boolean;
   type: 'morning' | 'night';
+  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  daysOfWeek?: number[]; // 0-6 (Sunday-Saturday)
+  dayOfMonth?: number; // 1-31
 }

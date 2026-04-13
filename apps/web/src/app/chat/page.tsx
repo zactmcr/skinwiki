@@ -51,7 +51,7 @@ export default function ChatPage() {
                             <Droplets size={24} strokeWidth={2.5} className="text-white" />
                         </div>
                         <div>
-                            <h1 className="font-bold text-2xl">SkinWiki Assistant</h1>
+                            <h1 className="font-bold text-2xl">AweDerma Assistant</h1>
                             <p className="text-teal-100 text-sm">Always here to help with your skincare journey</p>
                         </div>
                     </div>

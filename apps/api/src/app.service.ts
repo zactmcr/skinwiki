@@ -8,8 +8,33 @@ export class AppService {
   private OPEN_BEAUTY_SEARCH_URL = 'https://world.openbeautyfacts.org/cgi/search.pl';
   private OPEN_BEAUTY_PRODUCT_URL = 'https://world.openbeautyfacts.org/api/v2/product';
 
-  getRoutines() {
-    return this.localRoutines;
+  getRoutines(dateStr?: string) {
+    if (!dateStr) return this.localRoutines;
+
+    const date = new Date(dateStr);
+    const dayOfWeek = date.getDay();
+    const dayOfMonth = date.getDate();
+
+    return this.localRoutines.filter(step => {
+      if (!step.frequency || step.frequency === 'daily') return true;
+      
+      if (step.frequency === 'weekly') {
+        return step.daysOfWeek?.includes(dayOfWeek);
+      }
+      
+      if (step.frequency === 'biweekly') {
+        // Simple biweekly logic: check if the number of weeks since a reference date is even
+        const referenceDate = new Date('2024-01-01'); // Fixed Monday
+        const weeks = Math.floor((date.getTime() - referenceDate.getTime()) / (1000 * 60 * 60 * 24 * 7));
+        return weeks % 2 === 0 && step.daysOfWeek?.includes(dayOfWeek);
+      }
+      
+      if (step.frequency === 'monthly') {
+        return step.dayOfMonth === dayOfMonth;
+      }
+
+      return true;
+    });
   }
 
   addRoutineStep(step: Omit<RoutineStep, 'id' | 'completed'>) {
@@ -17,6 +42,7 @@ export class AppService {
       ...step,
       id: Math.random().toString(36).substr(2, 9),
       completed: false,
+      frequency: step.frequency || 'daily',
     };
     this.localRoutines.push(newStep);
     return newStep;
@@ -60,6 +86,28 @@ export class AppService {
     };
     this.localLogs.push(newLog);
     return newLog;
+  }
+
+  updateLog(id: string, note: string) {
+    const log = this.localLogs.find((l) => l.id === id);
+    if (log) {
+      // Record history
+      if (!log.history) log.history = [];
+      log.history.push({ note: log.note, timestamp: Date.now() });
+      
+      log.note = note;
+      return log;
+    }
+    return null;
+  }
+
+  deleteLog(id: string) {
+    const index = this.localLogs.findIndex((l) => l.id === id);
+    if (index !== -1) {
+      const deleted = this.localLogs.splice(index, 1);
+      return deleted[0];
+    }
+    return null;
   }
 
   getConditions() {

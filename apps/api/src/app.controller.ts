@@ -10,8 +10,8 @@ export class AppController {
   ) {}
 
   @Get('routines')
-  getRoutines() {
-    return this.appService.getRoutines();
+  getRoutines(@Query('date') date?: string) {
+    return this.appService.getRoutines(date);
   }
 
   @Post('routines')
@@ -48,6 +48,16 @@ export class AppController {
   @Post('logs')
   addLog(@Body('note') note: string) {
     return this.appService.addLog(note);
+  }
+
+  @Patch('logs/:id')
+  updateLog(@Param('id') id: string, @Body('note') note: string) {
+    return this.appService.updateLog(id, note);
+  }
+
+  @Delete('logs/:id')
+  deleteLog(@Param('id') id: string) {
+    return this.appService.deleteLog(id);
   }
 
   @Get('logs/summary')

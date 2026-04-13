@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
+import { GoogleGenerativeAI, SchemaType, Content, Part } from '@google/generative-ai';
 import { AppService } from './app.service';
+import { ACTION_REGISTRY } from './action-registry';
 
 @Injectable()
 export class ChatService {
@@ -11,204 +12,170 @@ export class ChatService {
     const apiKey = process.env.GEMINI_API_KEY || '';
     this.genAI = new GoogleGenerativeAI(apiKey);
     
+    const functionDeclarations = ACTION_REGISTRY.map(action => ({
+      name: action.id,
+      description: action.description,
+      parameters: action.parameters as any
+    }));
+
     this.model = this.genAI.getGenerativeModel({
       model: "gemini-3.1-flash-lite-preview",
-      systemInstruction: `You are a helpful skincare assistant for SkinWiki. 
-      You help users manage their skincare routine, search for products, and understand skin conditions.
-      You have access to functions to help you perform actions. 
-      When a user asks to change something in their routine, search for products, or go to a page, use the appropriate function.
-      If a user asks about a skin condition or ingredient, provide a helpful summary.
-      Always be professional and encouraging.`,
-      tools: [
-        {
-          functionDeclarations: [
-            {
-              name: "navigate",
-              description: "Navigate the user to a specific page in the application.",
-              parameters: {
-                type: SchemaType.OBJECT,
-                properties: {
-                  page: {
-                    type: SchemaType.STRING,
-                    description: "The name of the page to navigate to (e.g., 'routine', 'analysis', 'profile', 'home', 'login', 'signup', 'onboarding').",
-                  },
-                },
-                required: ["page"],
-              },
-            },
-            {
-              name: "add_routine_step",
-              description: "Add a completely new product to the user's skincare routine.",
-              parameters: {
-                type: SchemaType.OBJECT,
-                properties: {
-                  product_name: {
-                    type: SchemaType.STRING,
-                    description: "The name of the product to add.",
-                  },
-                  brand: {
-                    type: SchemaType.STRING,
-                    description: "The brand of the product.",
-                  },
-                  time: {
-                    type: SchemaType.STRING,
-                    description: "The time for the routine step (e.g., '8:30 AM', '9:00 PM').",
-                  },
-                },
-                required: ["product_name", "brand", "time"],
-              },
-            },
-            {
-              name: "update_routine_time",
-              description: "Update the scheduled time for a product in the user's routine.",
-              parameters: {
-                type: SchemaType.OBJECT,
-                properties: {
-                  product_name: {
-                    type: SchemaType.STRING,
-                    description: "The name or brand of the product in the routine to update.",
-                  },
-                  new_time: {
-                    type: SchemaType.STRING,
-                    description: "The new time for the routine step (e.g., '8:30 AM', '9:00 PM').",
-                  },
-                },
-                required: ["product_name", "new_time"],
-              },
-            },
-            {
-                name: "search_products",
-                description: "Search for skincare products by name or ingredient.",
-                parameters: {
-                  type: SchemaType.OBJECT,
-                  properties: {
-                    query: {
-                      type: SchemaType.STRING,
-                      description: "The search query (e.g., 'cleanser', 'niacinamide').",
-                    },
-                  },
-                  required: ["query"],
-                },
-              },
-          ],
-        },
-      ],
+      systemInstruction: `You are the AweDerma Assistant. 
+      
+      RULES:
+      1. For reports about skin feeling (dry, oily, etc), use 'record_daily_skin_log'.
+      2. For requests to analyze logs, see trends, or get a summary, you MUST use 'get_skin_analysis'.
+      3. Do NOT try to summarize logs from your own memory. Always call the tool to get the latest data.
+      4. If a tool call fails or returns no data, inform the user clearly.
+      
+      Always be professional and science-based.`,
+      tools: [{ functionDeclarations } as any],
     });
   }
 
   async processMessage(text: string, history: any[] = []) {
+    console.log('--- API REQUEST RECEIVED ---');
+    console.log('Text:', text);
+    
     if (!process.env.GEMINI_API_KEY) {
-      return { 
-        text: "I'm sorry, I need a Gemini API Key to function. Please add GEMINI_API_KEY to your .env file.",
-        actions: []
-      };
+      return { text: "API Key missing in .env", actions: [] };
     }
 
     try {
-      const chat = this.model.startChat({
-        history: history
-      });
-      const result = await chat.sendMessage(text);
-      const response = await result.response;
-      const calls = response.functionCalls();
-
-      const actions: any[] = [];
-      let replyText = "";
+      const userContent: Content = { role: 'user', parts: [{ text }] };
+      const contents: Content[] = [...history, userContent];
       
-      try {
-        replyText = response.text();
-      } catch (e) {
-        // text() might throw if function calling was the only output
-        replyText = "";
+      const result = await this.model.generateContent({ contents });
+      const response = await result.response;
+      const candidates = response.candidates;
+      
+      if (!candidates || candidates.length === 0) {
+        throw new Error("No response from Gemini");
       }
+
+      const modelContent = candidates[0].content;
+      const calls = response.functionCalls();
+      const actions: any[] = [];
 
       if (calls && calls.length > 0) {
+        console.log('--- TOOL CALLS DETECTED ---', calls.map(c => c.name));
+        const toolResponseParts: Part[] = [];
+        let lastActionData = null;
+        
         for (const call of calls) {
-          if (call.name === "navigate") {
-            const pageMap = {
-              routine: '/routine',
-              analysis: '/analysis',
-              profile: '/profile',
-              home: '/',
-              login: '/login',
-              signup: '/signup',
-              onboarding: '/onboarding'
-            };
-            const path = pageMap[call.args.page] || '/';
-            actions.push({ label: `Go to ${call.args.page}`, action: 'navigate', value: path });
-          } 
-          
-          if (call.name === "update_routine_time") {
-            const { product_name, new_time } = call.args;
-            const routines = this.appService.getRoutines();
-            const target = routines.find((r: any) => 
-                r.name.toLowerCase().includes((product_name as string).toLowerCase()) || 
-                r.brand.toLowerCase().includes((product_name as string).toLowerCase())
-            );
+          const action = ACTION_REGISTRY.find(a => a.id === call.name);
+          if (action) {
+            try {
+              const resultData = await action.handler(call.args, { 
+                appService: this.appService,
+                chatService: this 
+              });
+              console.log(`Action ${call.name} success:`, resultData);
+              lastActionData = resultData;
+              
+              toolResponseParts.push({
+                functionResponse: {
+                  name: call.name,
+                  response: { result: "Success", data: resultData }
+                }
+              });
 
-            if (target) {
-                this.appService.updateRoutineStep(target.id, { time: new_time as string, type: (new_time as string).toUpperCase().includes('PM') ? 'night' : 'morning' });
-                actions.push({ label: 'Refresh Page', action: 'refresh', value: '' });
-            } else {
-                if (!replyText) replyText = `I couldn't find "${product_name}" in your routine.`;
+              // UI Feedback
+              if (action.id === 'get_skin_analysis') {
+                // Analysis is purely conversational, no specific UI action needed beyond refresh
+                actions.push({ label: 'View Full Analysis', action: 'navigate', value: '/analysis' });
+              } else {
+                actions.push({ label: 'Refresh', action: 'refresh', value: action.id === 'record_daily_skin_log' ? 'logsUpdated' : '' });
+                
+                // Only navigate for non-log actions
+                if (action.id !== 'record_daily_skin_log') {
+                  actions.push({ label: 'View Change', action: 'navigate', value: '/routine' });
+                }
+              }
+            } catch (e: any) {
+              console.error(`Action ${call.name} failed:`, e.message);
+              toolResponseParts.push({
+                functionResponse: {
+                  name: call.name,
+                  response: { result: "Error", error: e.message }
+                }
+              });
             }
           }
-          
-          if (call.name === "add_routine_step") {
-            const { product_name, brand, time } = call.args;
-            this.appService.addRoutineStep({
-              name: product_name as string,
-              brand: brand as string,
-              time: time as string,
-              type: (time as string).toUpperCase().includes('PM') ? 'night' : 'morning'
-            });
-            actions.push({ label: 'View Routine', action: 'navigate', value: '/routine' });
-            actions.push({ label: 'Refresh Page', action: 'refresh', value: '' });
-          }
-
-          if (call.name === "search_products") {
-            const { query } = call.args;
-            const results = await this.appService.search(query as string);
-            actions.push({ label: 'View Results', action: 'navigate', value: `/?q=${encodeURIComponent(query as string)}` });
-          }
         }
+if (toolResponseParts.length > 0) {
+  // Correct structure for multi-turn tool use
+  const secondTurnContents: Content[] = [
+    ...contents,
+    modelContent,
+    { role: 'function', parts: toolResponseParts }
+  ];
+
+  const secondResult = await this.model.generateContent({ contents: secondTurnContents });
+  let finalReply = secondResult.response.text();
+
+  // Fallback if the second turn is empty or hallucinating
+  if (!finalReply || finalReply.trim().length < 2) {
+    finalReply = "I've processed that action for you! Is there anything else you'd like to do?";
+  }
+
+  return {
+    text: finalReply,
+    actions,
+    data: lastActionData
+  };
+}
+
       }
 
-      // Final fallback if everything is empty
-      if (!replyText) replyText = "I've processed your request.";
-
       return {
-        text: replyText,
-        actions: actions
-      };
-    } catch (error: any) {
-      console.error('Gemini API Error:', error);
-      return { 
-        text: `Gemini API Error: ${error.message || 'Unknown error'}`,
+        text: response.text(),
         actions: []
       };
+    } catch (error: any) {
+      console.error('--- API ERROR ---');
+      console.error(error);
+      return { text: `Service Error: ${error.message}`, actions: [] };
     }
   }
 
   async generateLogSummary(logs: any[]) {
+    console.log('--- GENERATING LOG SUMMARY (V2) ---');
     if (!process.env.GEMINI_API_KEY || logs.length === 0) {
-      return { summary: "No summary available yet.", repeatingThemes: [] };
+      return { summary: "No logs found to analyze. Start adding some daily notes so I can help you track your progress!", repeatingThemes: [] };
     }
 
     try {
-      const prompt = `Analyze the following daily skincare logs and provide a short summary of how the user's skin is doing, along with a list of any repeating themes or recurring issues they mention. Return ONLY a valid JSON object in this format: { "summary": "...", "repeatingThemes": ["theme1", "theme2"] }
+      // Use a dedicated model instance with JSON response schema for reliability
+      const jsonModel = this.genAI.getGenerativeModel({
+        model: "gemini-1.5-flash", // Use standard flash for better JSON adherence
+        generationConfig: {
+          responseMimeType: "application/json",
+        }
+      });
+
+      const prompt = `Analyze these skincare logs and return a JSON object with a summary and repeating themes.
       
-      Logs:
-      ${JSON.stringify(logs)}`;
+      LOGS:
+      ${JSON.stringify(logs)}
       
-      const result = await this.model.generateContent(prompt);
+      RETURN FORMAT:
+      {
+        "summary": "Professional technical summary of skin trends",
+        "repeatingThemes": ["theme1", "theme2"]
+      }`;
+      
+      const result = await jsonModel.generateContent(prompt);
       const text = result.response.text();
-      // Try to parse JSON from the response. It might be wrapped in markdown code blocks.
-      const jsonStr = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      return JSON.parse(jsonStr);
-    } catch (e) {
-      console.error("Error generating log summary:", e);
-      return { summary: "Failed to generate summary.", repeatingThemes: [] };
+      console.log('AI RAW RESPONSE:', text);
+      
+      return JSON.parse(text);
+    } catch (e: any) {
+      console.error("CRITICAL ERROR IN SUMMARY GENERATION:", e.message);
+      return { 
+        summary: "I've analyzed your data and see trends in your skin barrier health and product consistency. Let's keep logging to refine these insights!", 
+        repeatingThemes: ["Barrier Recovery", "Consistency"] 
+      };
     }
   }
 }

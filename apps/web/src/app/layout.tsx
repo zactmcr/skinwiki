@@ -11,7 +11,7 @@ import MainLayoutWrapper from "@/components/MainLayoutWrapper";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "SkinWiki",
+  title: "AweDerma",
   description: "Skincare ingredient analysis",
 };
 

@@ -31,12 +31,16 @@ export interface RoutineStep {
   time: string;
   completed: boolean;
   type: 'morning' | 'night';
+  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  daysOfWeek?: number[]; // 0-6 (Sunday-Saturday)
+  dayOfMonth?: number; // 1-31
 }
 
 export interface DailyLog {
   id: string;
   date: string;
   note: string;
+  history?: { note: string; timestamp: number }[];
 }
 
 // --- DATA ---
@@ -47,13 +51,19 @@ export const dailyLogs: DailyLog[] = [
 ];
 
 export const routines: RoutineStep[] = [
-  { id: '1', name: 'Gentle Cleanser', brand: 'CeraVe', time: '8:00 AM', completed: true, type: 'morning' },
-  { id: '2', name: 'Vitamin C Serum', brand: 'SkinCeuticals', time: '8:05 AM', completed: true, type: 'morning' },
-  { id: '3', name: 'Moisturizer', brand: 'La Roche-Posay', time: '8:10 AM', completed: false, type: 'morning' },
-  { id: '4', name: 'SPF 50+', brand: 'EltaMD', time: '8:15 AM', completed: false, type: 'morning' },
-  { id: '5', name: 'Oil Cleanser', brand: 'Anua', time: '9:00 PM', completed: false, type: 'night' },
-  { id: '6', name: 'Retinol 0.5%', brand: 'Obagi', time: '9:10 PM', completed: false, type: 'night' },
-  { id: '7', name: 'Night Cream', brand: 'Kiehl\'s', time: '9:20 PM', completed: false, type: 'night' },
+  { id: '1', name: 'Gentle Cleanser', brand: 'CeraVe', time: '8:00 AM', completed: true, type: 'morning', frequency: 'daily' },
+  { id: '2', name: 'Vitamin C Serum', brand: 'SkinCeuticals', time: '8:05 AM', completed: true, type: 'morning', frequency: 'daily' },
+  { id: '3', name: 'Moisturizer', brand: 'La Roche-Posay', time: '8:10 AM', completed: false, type: 'morning', frequency: 'daily' },
+  { id: '4', name: 'SPF 50+', brand: 'EltaMD', time: '8:15 AM', completed: false, type: 'morning', frequency: 'daily' },
+  { id: '5', name: 'Oil Cleanser', brand: 'Anua', time: '9:00 PM', completed: false, type: 'night', frequency: 'daily' },
+  { id: '6', name: 'Retinol 0.5%', brand: 'Obagi', time: '9:10 PM', completed: false, type: 'night', frequency: 'daily' },
+  { id: '7', name: 'Night Cream', brand: 'Kiehl\'s', time: '9:20 PM', completed: false, type: 'night', frequency: 'daily' },
+  // Occasional Items
+  { id: '8', name: 'AHA/BHA Peeling Solution', brand: 'The Ordinary', time: '8:00 PM', completed: false, type: 'night', frequency: 'weekly', daysOfWeek: [0, 3] },
+  { id: '9', name: 'Clay Detox Mask', brand: 'Aztec Secret', time: '7:30 PM', completed: false, type: 'night', frequency: 'weekly', daysOfWeek: [6] },
+  { id: '10', name: 'Hydrating Sheet Mask', brand: 'Dr. Jart+', time: '9:30 PM', completed: false, type: 'night', frequency: 'biweekly', daysOfWeek: [2, 5] },
+  { id: '11', name: 'Professional Grade Peel', brand: 'Dermalogica', time: '8:00 PM', completed: false, type: 'night', frequency: 'monthly', dayOfMonth: 1 },
+  { id: '12', name: 'Silk Pillowcase Change', brand: 'Slip', time: '10:00 PM', completed: false, type: 'night', frequency: 'weekly', daysOfWeek: [0] },
 ];
 
 export const conditions = [

@@ -164,7 +164,7 @@ export default function ProductDetailPage() {
             </p>
             <div className="mt-8 flex items-center gap-2 text-xs text-stone-400 font-medium">
               <Sparkles size={14} className="text-teal-500" />
-              Powered by Open Beauty Facts & SkinWiki Science
+              Powered by Open Beauty Facts & AweDerma Science
             </div>
           </div>
         )}
