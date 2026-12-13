@@ -84,7 +84,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     // but the original code was using 'prev' (the history BEFORE the new message).
     // Let's stick to the logic of sending history UP TO the new message.
     
-    let formattedHistory = [];
+    let formattedHistory: { role: string; parts: { text: string }[] }[] = [];
     const firstUserIndex = messages.findIndex(m => m.sender === 'user');
     
     if (firstUserIndex !== -1) {

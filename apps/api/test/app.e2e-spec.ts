@@ -16,10 +16,18 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('/api/conditions (GET)', async () => {
+    const res = await request(app.getHttpServer()).get('/api/conditions').expect(200);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body.length).toBeGreaterThan(0);
+  });
+
+  it('/api/routines (GET)', async () => {
+    const res = await request(app.getHttpServer()).get('/api/routines').expect(200);
+    expect(Array.isArray(res.body)).toBe(true);
   });
 });
